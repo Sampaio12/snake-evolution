@@ -4,8 +4,15 @@ Eat, evolve, survive — a snake game where you grow through five creatures:
 **worm → caterpillar → lizard → serpent → dragon** 🐉
 
 Each evolution changes your speed, points per food, colour and abilities.
+A new animal appears **every 5 foods**, and the dragon arrives at 20.
 There is no final win: after the dragon, keep climbing levels and chasing
 your best score.
+
+**Look:** a forest clearing — grass, dirt patches, stones and flowers —
+with a different creature drawn at every stage (ringed worm, spotted
+caterpillar with legs, lizard with crest and legs, scaled serpent with a
+forked tongue, winged dragon with horns and fire), shiny apples for food,
+soft shadows and smooth gliding movement.
 
 Created by **Marcelo Sampaio** · MIT License
 
@@ -59,9 +66,9 @@ The board automatically shrinks to fit small terminals.
 |---|---|---|---|---|
 | 🐛 Worm | 0 | 160 ms | 10 | — |
 | 🐛 Caterpillar | 5 | 140 ms | 10 | Golden food appears (+50) |
-| 🦎 Lizard | 12 | 120 ms | 15 | **Wall Shield** — survives one wall hit per life, bounces back |
-| 🐍 Serpent | 22 | 100 ms | 20 | **Dash (Space)** — double speed for a short burst, with cooldown |
-| 🐉 Dragon | 35 | 85 ms | 30 | **Fire Breath (F)** — burns the obstacle ahead (+5 pts). Keeps Shield + Dash |
+| 🦎 Lizard | 10 | 120 ms | 15 | **Wall Shield** — survives one wall hit per life, bounces back |
+| 🐍 Serpent | 15 | 100 ms | 20 | **Dash (Space)** — double speed for a short burst, with cooldown |
+| 🐉 Dragon | 20 | 85 ms | 30 | **Fire Breath (F)** — burns the obstacle ahead (+5 pts). Keeps Shield + Dash |
 
 Speed also increases slightly with each level (never faster than 55 ms/step).
 
@@ -75,8 +82,8 @@ snake-evolution/
 ├── snake_terminal.py       # curses terminal version
 ├── main.py                 # Entry point: --terminal for terminal, --test for tests
 ├── tests/
-│   ├── test_snake_logic.py # 31 unit tests (unittest, stdlib only)
-│   └── playtest_html.js    # Node playtest of the HTML version (42 checks)
+│   ├── test_snake_logic.py # 32 unit tests (unittest, stdlib only)
+│   └── playtest_html.js    # Node playtest of the HTML version (43 checks)
 ├── README.md               # This file (English)
 ├── README-pt.md            # Portuguese version
 └── LICENSE                 # MIT

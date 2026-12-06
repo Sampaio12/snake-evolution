@@ -97,15 +97,16 @@
     <li><b>Food:</b> red = normal points. Golden food (from Caterpillar on) is worth 50 but disappears fast.</li>
     <li><b>Levels:</b> every 10 foods you level up and 3 new obstacles appear.</li>
     <li><b>Lives:</b> hitting a wall, an obstacle or yourself costs 1 life. At 0 lives the game is over.</li>
+    <li><b>Looks:</b> a forest clearing — grass, dirt, stones and flowers — with a different creature at every stage and shiny apples for food.</li>
     <li><b>Abilities:</b> Lizard survives one wall hit per life (Wall Shield). Serpent dashes with Space. Dragon burns the obstacle ahead with F.</li>
   </ul>
   <table>
     <tr><th>Stage</th><th>Foods</th><th>Speed</th><th>Points/food</th><th>Ability</th></tr>
     <tr><td>🐛 Worm</td><td>0</td><td>160 ms</td><td>10</td><td>—</td></tr>
     <tr><td>🐛 Caterpillar</td><td>5</td><td>140 ms</td><td>10</td><td>Golden food (+50)</td></tr>
-    <tr><td>🦎 Lizard</td><td>12</td><td>120 ms</td><td>15</td><td>Wall Shield</td></tr>
-    <tr><td>🐍 Serpent</td><td>22</td><td>100 ms</td><td>20</td><td>Dash (Space)</td></tr>
-    <tr><td>🐉 Dragon</td><td>35</td><td>85 ms</td><td>30</td><td>Fire Breath (F)</td></tr>
+    <tr><td>🦎 Lizard</td><td>10</td><td>120 ms</td><td>15</td><td>Wall Shield</td></tr>
+    <tr><td>🐍 Serpent</td><td>15</td><td>100 ms</td><td>20</td><td>Dash (Space)</td></tr>
+    <tr><td>🐉 Dragon</td><td>20</td><td>85 ms</td><td>30</td><td>Fire Breath (F)</td></tr>
   </table>
 </details>
 
@@ -122,9 +123,9 @@
 const STAGES = [
   { key:"worm",       name:"Worm",       emoji:"🐛", minFoods:0,  speedMs:160, points:10, color:"#8bc34a", headColor:"#558b2f", ability:"None" },
   { key:"caterpillar",name:"Caterpillar",emoji:"🐛", minFoods:5,  speedMs:140, points:10, color:"#4caf50", headColor:"#1b5e20", ability:"Golden Food" },
-  { key:"lizard",     name:"Lizard",     emoji:"🦎", minFoods:12, speedMs:120, points:15, color:"#26a69a", headColor:"#004d40", ability:"Wall Shield" },
-  { key:"serpent",    name:"Serpent",    emoji:"🐍", minFoods:22, speedMs:100, points:20, color:"#ab47bc", headColor:"#4a148c", ability:"Dash (Space)" },
-  { key:"dragon",     name:"Dragon",     emoji:"🐉", minFoods:35, speedMs:85,  points:30, color:"#ef6c00", headColor:"#bf360c", ability:"Fire Breath (F)" },
+  { key:"lizard",     name:"Lizard",     emoji:"🦎", minFoods:10, speedMs:120, points:15, color:"#26a69a", headColor:"#004d40", ability:"Wall Shield" },
+  { key:"serpent",    name:"Serpent",    emoji:"🐍", minFoods:15, speedMs:100, points:20, color:"#ab47bc", headColor:"#4a148c", ability:"Dash (Space)" },
+  { key:"dragon",     name:"Dragon",     emoji:"🐉", minFoods:20, speedMs:85,  points:30, color:"#ef6c00", headColor:"#bf360c", ability:"Fire Breath (F)" },
 ];
 const DASH_DURATION = 12, DASH_COOLDOWN = 40, FIRE_COOLDOWN = 30;
 const FIRE_BONUS = 5, BONUS_POINTS = 50, BONUS_LIFETIME = 60;
@@ -325,7 +326,10 @@ class SnakeGame {
 if (typeof window !== "undefined") { window.SnakeGame = SnakeGame; window.STAGES = STAGES; }
 
 /* =========================================================================
-   UI layer — only runs when the page really has a canvas (skipped in Node).
+   UI layer — forest theme: grassy clearing, dirt patches, stones and
+   flowers, a creature drawn differently at every stage, shiny apples,
+   soft shadows and smooth interpolated movement (requestAnimationFrame).
+   Only runs when the page really has a canvas (skipped in Node).
    ========================================================================= */
 (function initUI() {
   if (typeof document === "undefined") return;
@@ -336,6 +340,28 @@ if (typeof window !== "undefined") { window.SnakeGame = SnakeGame; window.STAGES
   const game = new SnakeGame(COLS, ROWS);
   const $ = (id) => document.getElementById(id);
   let started = false, flash = "", flashUntil = 0;
+
+  // --- Forest decor: seeded once, fixed for the whole session. ---
+  const decorRng = mulberry32(20261206);
+  const grass = [], dirt = [], stones = [], flowers = [];
+  for (let i = 0; i < 90; i++) grass.push([decorRng() * 600, decorRng() * 600]);
+  for (let i = 0; i < 7; i++)
+    dirt.push([40 + decorRng() * 520, 40 + decorRng() * 520,
+               18 + decorRng() * 24, 12 + decorRng() * 14]);
+  for (let i = 0; i < 6; i++)
+    stones.push([30 + decorRng() * 540, 30 + decorRng() * 540, 6 + decorRng() * 5]);
+  const petalColors = ["#ff8a80", "#fff176", "#f48fb1", "#ce93d8", "#ffffff"];
+  for (let i = 0; i < 8; i++)
+    flowers.push([20 + decorRng() * 560, 20 + decorRng() * 560,
+                  petalColors[Math.floor(decorRng() * petalColors.length)]]);
+
+  const ART = {
+    worm:       { belly: "#e8a0a0", back: "#c96f6f", detail: "#a34d4d" },
+    caterpillar:{ belly: "#aed581", back: "#7cb342", detail: "#558b2f" },
+    lizard:     { belly: "#80cbc4", back: "#26a69a", detail: "#00695c" },
+    serpent:    { belly: "#ce93d8", back: "#8e24aa", detail: "#4a148c" },
+    dragon:     { belly: "#ffb74d", back: "#e65100", detail: "#bf360c" },
+  };
 
   // Stage cards.
   const stagesEl = $("stages");
@@ -357,52 +383,222 @@ if (typeof window !== "undefined") { window.SnakeGame = SnakeGame; window.STAGES
     catch (e) { /* private mode: ignore */ }
   }
 
-  function draw() {
-    ctx.fillStyle = "#0a140b"; ctx.fillRect(0, 0, 600, 600);
-    ctx.strokeStyle = "#1b2a1e"; ctx.lineWidth = 1;
-    for (let x = 0; x <= 600; x += CELL) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 600); ctx.stroke(); }
-    for (let y = 0; y <= 600; y += CELL) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(600, y); ctx.stroke(); }
-    // Obstacles.
-    for (const key of game.obstacles) {
-      const [ox, oy] = key.split(",").map(Number);
-      ctx.fillStyle = "#37474f"; ctx.fillRect(ox * CELL + 2, oy * CELL + 2, CELL - 4, CELL - 4);
-      ctx.strokeStyle = "#607d8b"; ctx.strokeRect(ox * CELL + 2, oy * CELL + 2, CELL - 4, CELL - 4);
+  // --- Smooth movement: glide from the previous cells to the current ones.
+  let prevSnake = game.snake.map(([x, y]) => [x, y]);
+  let lastStep = performance.now();
+  let progress = 1;
+
+  function interpSnake() {
+    const cur = game.snake, out = [];
+    for (let i = 0; i < cur.length; i++) {
+      let px, py;
+      if (i < prevSnake.length) [px, py] = prevSnake[i];
+      else if (prevSnake.length) [px, py] = prevSnake[prevSnake.length - 1];
+      else [px, py] = cur[i];
+      const [cx, cy] = cur[i];
+      if (Math.abs(px - cx) > 1 || Math.abs(py - cy) > 1) { px = cx; py = cy; } // snap on respawn
+      out.push([(px + (cx - px) * progress) * CELL + CELL / 2,
+                (py + (cy - py) * progress) * CELL + CELL / 2]);
     }
-    // Food.
-    if (game.food) {
-      ctx.font = "20px serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText("🍎", game.food[0] * CELL + 15, game.food[1] * CELL + 16);
+    return out;
+  }
+
+  function shadow(x, y, rx, ry) {
+    ctx.fillStyle = "rgba(6,32,12,0.55)";
+    ctx.beginPath(); ctx.ellipse(x + 3, y + 4, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function drawApple(x, y, r, body, dark, now) {
+    const rr = r * (1 + 0.06 * Math.sin(now / 250));
+    shadow(x, y + rr * 0.55, rr * 0.9, rr * 0.35);
+    const grad = ctx.createRadialGradient(x - rr * 0.3, y - rr * 0.4, rr * 0.1, x, y, rr);
+    grad.addColorStop(0, "#ff8a80"); grad.addColorStop(0.6, body); grad.addColorStop(1, dark);
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = dark; ctx.lineWidth = 2; ctx.stroke();
+    // Stem + leaf.
+    ctx.strokeStyle = "#6d4c41"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(x + 2, y - rr * 0.9); ctx.lineTo(x + 6, y - rr * 1.35); ctx.stroke();
+    ctx.fillStyle = "#66bb6a";
+    ctx.beginPath(); ctx.ellipse(x + 11, y - rr * 1.2, 6, 3.5, -0.5, 0, Math.PI * 2); ctx.fill();
+    // Glossy highlight.
+    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    ctx.beginPath(); ctx.ellipse(x - rr * 0.35, y - rr * 0.35, rr * 0.22, rr * 0.14, -0.6, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function drawBackground(now) {
+    const grad = ctx.createLinearGradient(0, 0, 0, 600);
+    grad.addColorStop(0, "#2c6b3a"); grad.addColorStop(1, "#1e4d2b");
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, 600, 600);
+    ctx.fillStyle = "#276336";
+    for (let y = 0; y < ROWS; y++)
+      for (let x = 0; x < COLS; x++)
+        if ((x + y) % 2 === 0) ctx.fillRect(x * CELL, y * CELL, CELL, CELL);
+    for (const [dx, dy, rx, ry] of dirt) {
+      ctx.fillStyle = "#6d4c41";
+      ctx.beginPath(); ctx.ellipse(dx, dy, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#5d4037"; ctx.lineWidth = 1; ctx.stroke();
     }
-    // Bonus food (pulsing).
-    if (game.bonusFood) {
-      const r = game.steps % 2 === 0 ? 9 : 12;
-      ctx.fillStyle = "#ffb300";
-      ctx.beginPath(); ctx.arc(game.bonusFood[0] * CELL + 15, game.bonusFood[1] * CELL + 15, r, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#fff176"; ctx.font = "bold 12px sans-serif";
-      ctx.fillText("★", game.bonusFood[0] * CELL + 15, game.bonusFood[1] * CELL + 16);
+    for (const [sx, sy, sr] of stones) {
+      ctx.fillStyle = "#90a4ae";
+      ctx.beginPath(); ctx.ellipse(sx, sy, sr, sr * 0.7, 0, 0, Math.PI * 2); ctx.fill();
     }
-    // Snake (tail first so the head is on top).
-    const stage = game.stage;
-    for (let i = game.snake.length - 1; i >= 0; i--) {
-      const [sx, sy] = game.snake[i], isHead = i === 0;
-      ctx.fillStyle = isHead ? stage.headColor : stage.color;
-      ctx.beginPath();
-      ctx.roundRect(sx * CELL + 2, sy * CELL + 2, CELL - 4, CELL - 4, 7);
-      ctx.fill();
-      if (isHead) {
-        const [dx, dy] = game.direction, px = -dy, py = dx;
-        ctx.fillStyle = "#fff";
-        for (const s of [-1, 1]) {
-          ctx.beginPath();
-          ctx.arc(sx * CELL + 15 + dx * 6 + px * 6 * s, sy * CELL + 15 + dy * 6 + py * 6 * s, 3.5, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        if (game.stageIndex === 4) {
-          ctx.font = "14px serif";
-          ctx.fillText("🔥", sx * CELL + 15 + dx * 15, sy * CELL + 16 + dy * 15);
-        }
+    for (const [fx, fy, color] of flowers) {
+      ctx.fillStyle = color;
+      for (const [ox, oy] of [[-4, 0], [4, 0], [0, -4], [0, 4]]) {
+        ctx.beginPath(); ctx.arc(fx + ox, fy + oy, 3, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = "#ffca28";
+      ctx.beginPath(); ctx.arc(fx, fy, 2, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.strokeStyle = "#388e3c"; ctx.lineWidth = 2;
+    for (const [gx, gy] of grass) {
+      const sway = Math.sin(now / 650 + gx * 0.1) * 2;
+      ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + sway, gy - 7); ctx.stroke();
+    }
+  }
+
+  function drawCreature(now) {
+    const key = game.stage.key, art = ART[key];
+    const pts = interpSnake(), n = pts.length;
+    if (!n) return;
+    const [dx, dy] = game.direction, px = -dy, py = dx;
+    for (let i = n - 1; i >= 0; i--) shadow(pts[i][0], pts[i][1], 12, 8);
+
+    if (key === "dragon" && n >= 4) {
+      const flap = Math.sin(now / 110) * 10;
+      const [wx, wy] = pts[2];
+      for (const s of [-1, 1]) {
+        ctx.fillStyle = "#ff7043"; ctx.strokeStyle = "#bf360c"; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(wx, wy - 4);
+        ctx.lineTo(wx + px * s * 26, wy + py * s * 26 - 16 - flap);
+        ctx.lineTo(wx + px * s * 34, wy + py * s * 34 + 4);
+        ctx.lineTo(wx + px * s * 14, wy + py * s * 14 + 8);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
       }
     }
+
+    for (let i = n - 1; i >= 0; i--) {
+      const [x, y] = pts[i], isHead = i === 0, isTail = i === n - 1;
+      let r = isHead ? 14 : (isTail && (key === "lizard" || key === "serpent" || key === "dragon") ? 9 : 13);
+      ctx.fillStyle = art.back;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = art.belly;
+      ctx.beginPath(); ctx.arc(x, y, r * 0.55, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = art.detail; ctx.lineWidth = 2;
+      if (key === "worm") {
+        ctx.beginPath(); ctx.moveTo(x - r * 0.6, y - r * 0.5); ctx.lineTo(x - r * 0.6, y + r * 0.5); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x + r * 0.6, y - r * 0.5); ctx.lineTo(x + r * 0.6, y + r * 0.5); ctx.stroke();
+      } else if (key === "caterpillar") {
+        ctx.fillStyle = art.detail;
+        ctx.beginPath(); ctx.arc(x - 3, y - 5, 2.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x + 2, y + 5, 2.5, 0, Math.PI * 2); ctx.fill();
+        for (const s of [-1, 1]) {
+          ctx.beginPath(); ctx.moveTo(x + px * s * r, y + py * s * r);
+          ctx.lineTo(x + px * s * (r + 6), y + py * s * (r + 6)); ctx.stroke();
+        }
+      } else if (key === "lizard") {
+        ctx.fillStyle = art.detail;
+        ctx.beginPath(); ctx.arc(x, y - r + 3, 2, 0, Math.PI * 2); ctx.fill();
+        if (i === 2 || i === 3) {
+          ctx.lineWidth = 3;
+          for (const s of [-1, 1]) {
+            ctx.beginPath(); ctx.moveTo(x + px * s * r, y + py * s * r);
+            ctx.lineTo(x + px * s * (r + 8), y + py * s * (r + 8) + 3); ctx.stroke();
+          }
+          ctx.lineWidth = 2;
+        }
+      } else if (key === "serpent") {
+        ctx.beginPath(); ctx.arc(x, y, r, Math.PI, 0); ctx.stroke();
+      } else if (key === "dragon") {
+        ctx.fillStyle = "#ffd54f";
+        ctx.beginPath();
+        ctx.moveTo(x - 4, y - r + 2); ctx.lineTo(x, y - r - 6); ctx.lineTo(x + 4, y - r + 2);
+        ctx.closePath(); ctx.fill();
+      }
+      if (isHead) drawHead(key, x, y, dx, dy, px, py, now);
+    }
+
+    if (key === "dragon" && game.fireReady()) {
+      const [hx, hy] = pts[0];
+      const fx = hx + dx * 20, fy = hy + dy * 20, flick = Math.sin(now / 70) * 3;
+      ctx.fillStyle = "#ff9800";
+      ctx.beginPath();
+      ctx.moveTo(fx - 6, fy + 6); ctx.lineTo(fx + flick, fy - 12); ctx.lineTo(fx + 6, fy + 6);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#ffeb3b";
+      ctx.beginPath();
+      ctx.moveTo(fx - 3, fy + 4); ctx.lineTo(fx + flick, fy - 6); ctx.lineTo(fx + 3, fy + 4);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+
+  function drawHead(key, x, y, dx, dy, px, py, now) {
+    const art = ART[key];
+    if (key === "caterpillar") {
+      ctx.strokeStyle = "#33691e"; ctx.lineWidth = 2; ctx.fillStyle = "#33691e";
+      for (const s of [-1, 1]) {
+        ctx.beginPath(); ctx.moveTo(x + dx * 10 + px * s * 5, y + dy * 10 + py * s * 5);
+        ctx.lineTo(x + dx * 20 + px * s * 9, y + dy * 20 + py * s * 9); ctx.stroke();
+        ctx.beginPath(); ctx.arc(x + dx * 20 + px * s * 9, y + dy * 20 + py * s * 9, 2, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    if (key === "dragon") {
+      ctx.fillStyle = "#ffd54f"; ctx.strokeStyle = "#bf360c"; ctx.lineWidth = 1;
+      for (const s of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(x + px * s * 8, y + py * s * 8);
+        ctx.lineTo(x - dx * 8 + px * s * 14, y - dy * 8 + py * s * 14);
+        ctx.lineTo(x - dx * 2 + px * s * 4, y - dy * 2 + py * s * 4);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+    }
+    const ex = x + dx * 5, ey = y + dy * 5;
+    for (const s of [-1, 1]) {
+      const cx = ex + px * 6 * s, cy = ey + py * 6 * s;
+      ctx.fillStyle = "#fff";
+      ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#000";
+      ctx.beginPath(); ctx.arc(cx, cy, key === "dragon" ? 1.8 : 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+    if (key === "serpent") {
+      const flick = (Math.floor(now / 500) % 2 === 0) ? 8 : 15;
+      const tx = x + dx * 14, ty = y + dy * 14;
+      ctx.strokeStyle = "#d81b60"; ctx.lineWidth = 2;
+      for (const s of [-1, 1]) {
+        ctx.beginPath(); ctx.moveTo(tx, ty);
+        ctx.lineTo(tx + dx * flick + px * 4 * s, ty + dy * flick + py * 4 * s); ctx.stroke();
+      }
+    }
+    if (key === "worm") {
+      ctx.strokeStyle = "#7b1fa2"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x + dx * 2, y + dy * 2, 4, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+    }
+  }
+
+  function draw(now) {
+    drawBackground(now);
+    for (const key of game.obstacles) {
+      const [ox, oy] = key.split(",").map(Number);
+      const x = ox * CELL + 15, y = oy * CELL + 15;
+      shadow(x, y + 6, 13, 5);
+      ctx.fillStyle = "#5d6d7e";
+      ctx.beginPath(); ctx.ellipse(x, y, 13, 11, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#455a64"; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = "#7e93a0";
+      ctx.beginPath(); ctx.arc(x - 3, y - 3, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#66bb6a";
+      ctx.beginPath(); ctx.arc(x + 6, y + 4, 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+    if (game.food) drawApple(game.food[0] * CELL + 15, game.food[1] * CELL + 15, 11, "#e53935", "#b71c1c", now);
+    if (game.bonusFood) {
+      drawApple(game.bonusFood[0] * CELL + 15, game.bonusFood[1] * CELL + 15, 12, "#ffb300", "#ff8f00", now * 1.6);
+      ctx.fillStyle = "#fff8e1"; ctx.font = "bold 12px sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("★", game.bonusFood[0] * CELL + 15, game.bonusFood[1] * CELL + 15);
+    }
+    drawCreature(now);
   }
 
   function renderHUD() {
@@ -436,29 +632,37 @@ if (typeof window !== "undefined") { window.SnakeGame = SnakeGame; window.STAGES
 
   function showFlash(text, ms = 2500) { flash = text; flashUntil = Date.now() + ms; }
 
-  let timer = null;
-  function tick() {
-    const events = game.step();
-    if (events.evolved) showFlash(`🎉 EVOLVED! You are now a ${events.evolved} — ${game.stage.ability}!`);
-    else if (events.levelUp) showFlash(`⬆ Level ${events.levelUp}! More obstacles ahead...`);
-    else if (events.died) showFlash(`💥 Ouch! Hit ${events.died}. ${game.lives} ${game.lives === 1 ? "life" : "lives"} left.`);
-    else if (events.ateBonus) showFlash("⭐ Golden food! +50 points!");
-    else if (events.shieldUsed) showFlash("🛡️ Wall Shield saved you!");
-    draw(); renderHUD();
-    timer = setTimeout(tick, game.status === "playing" ? game.speedMs : 120);
+  function loop(now) {
+    if (started && game.status === "playing") {
+      if (now - lastStep >= game.speedMs) {
+        prevSnake = game.snake.map(([x, y]) => [x, y]);
+        const events = game.step();
+        lastStep = now;
+        if (events.evolved) showFlash(`🎉 EVOLVED! You are now a ${events.evolved} — ${game.stage.ability}!`);
+        else if (events.levelUp) showFlash(`⬆ Level ${events.levelUp}! More obstacles ahead...`);
+        else if (events.died) { showFlash(`💥 Ouch! Hit ${events.died}. ${game.lives} ${game.lives === 1 ? "life" : "lives"} left.`); prevSnake = game.snake.map(([x, y]) => [x, y]); }
+        else if (events.ateBonus) showFlash("⭐ Golden food! +50 points!");
+        else if (events.shieldUsed) showFlash("🛡️ Wall Shield saved you!");
+      }
+      progress = Math.min(1, (now - lastStep) / game.speedMs);
+    } else {
+      progress = 1;
+    }
+    draw(now); renderHUD();
+    requestAnimationFrame(loop);
   }
 
   function startGame() {
-    if (game.status === "game_over") game.reset();
+    if (game.status === "game_over") { game.reset(); prevSnake = game.snake.map(([x, y]) => [x, y]); }
     if (game.status === "paused") game.togglePause();
     started = true;
+    lastStep = performance.now();
     $("overlay").classList.add("hidden");
-    if (!timer) tick();
   }
 
   $("start-btn").addEventListener("click", startGame);
   $("pause-btn").addEventListener("click", () => { if (started && game.status !== "game_over") game.togglePause(); });
-  $("restart-btn").addEventListener("click", () => { game.reset(); started = true; $("overlay").classList.add("hidden"); });
+  $("restart-btn").addEventListener("click", () => { game.reset(); prevSnake = game.snake.map(([x, y]) => [x, y]); started = true; lastStep = performance.now(); $("overlay").classList.add("hidden"); });
   $("dash-btn").addEventListener("click", () => game.dash());
   $("fire-btn").addEventListener("click", () => game.fire());
   document.querySelectorAll("#dpad button").forEach((btn) => {
@@ -476,13 +680,14 @@ if (typeof window !== "undefined") { window.SnakeGame = SnakeGame; window.STAGES
   document.addEventListener("keydown", (e) => {
     if (keymap[e.key]) { game.setDirection(...keymap[e.key]); e.preventDefault(); }
     else if (e.key === "p" || e.key === "P") { if (started && game.status !== "game_over") game.togglePause(); }
-    else if (e.key === "r" || e.key === "R") { game.reset(); started = true; $("overlay").classList.add("hidden"); }
+    else if (e.key === "r" || e.key === "R") { game.reset(); prevSnake = game.snake.map(([x, y]) => [x, y]); started = true; lastStep = performance.now(); $("overlay").classList.add("hidden"); }
     else if (e.key === " ") { game.dash(); e.preventDefault(); }
     else if (e.key === "f" || e.key === "F") { game.fire(); }
     else if (e.key === "Enter" && !started) { startGame(); }
   });
 
-  draw(); renderHUD();
+  draw(performance.now()); renderHUD();
+  requestAnimationFrame(loop);
 })();
 </script>
 </body>

@@ -5,8 +5,8 @@ headlessly and reused by both the tkinter GUI (snake_game.py) and the
 curses terminal version (snake_terminal.py). The HTML5 version
 (index.html) mirrors this logic in JavaScript.
 
-Evolution chain (by total food eaten):
-    worm (0) -> caterpillar (5) -> lizard (12) -> serpent (22) -> dragon (35)
+Evolution chain (by total food eaten) — a new animal every 5 foods:
+    worm (0) -> caterpillar (5) -> lizard (10) -> serpent (15) -> dragon (20)
 
 Abilities:
     worm:        none (learn the ropes)
@@ -50,13 +50,13 @@ STAGES = (
     Stage("caterpillar", "Caterpillar", 5, 140, 10, "#4caf50", "#1b5e20",
           "Golden Food",
           "Golden bonus food appears, worth 50 points."),
-    Stage("lizard", "Lizard", 12, 120, 15, "#26a69a", "#004d40",
+    Stage("lizard", "Lizard", 10, 120, 15, "#26a69a", "#004d40",
           "Wall Shield",
           "Survives one wall hit per life - bounces back instead of dying."),
-    Stage("serpent", "Serpent", 22, 100, 20, "#ab47bc", "#4a148c",
+    Stage("serpent", "Serpent", 15, 100, 20, "#ab47bc", "#4a148c",
           "Dash (Space)",
           "Press Space to dash at double speed. Short cooldown."),
-    Stage("dragon", "Dragon", 35, 85, 30, "#ef6c00", "#bf360c",
+    Stage("dragon", "Dragon", 20, 85, 30, "#ef6c00", "#bf360c",
           "Fire Breath (F)",
           "Press F to burn the obstacle ahead. Keeps Shield + Dash."),
 )

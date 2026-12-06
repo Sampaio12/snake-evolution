@@ -4,8 +4,15 @@ Coma, evolua, sobreviva — um jogo da cobrinha em que você cresce passando
 por cinco criaturas: **minhoca → lagarta → lagarto → serpente → dragão** 🐉
 
 Cada evolução muda sua velocidade, os pontos por comida, a cor e as
-habilidades. Não há vitória final: depois do dragão, continue subindo de
+habilidades. **A cada 5 comidas surge um animal novo**, e o dragão chega
+com 20 comidas. Não há vitória final: depois do dragão, continue subindo de
 nível e batendo seu recorde.
+
+**Visual:** uma clareira na floresta — grama, terra, pedras e flores —
+com um bicho diferente desenhado em cada estágio (minhoca com anéis,
+lagarta com manchas e perninhas, lagarto com crista e patas, serpente com
+escamas e língua bifurcada, dragão com asas, chifres e fogo), maçãs
+brilhantes como comida, sombras suaves e movimento deslizante.
 
 Criado por **Marcelo Sampaio** · Licença MIT
 
@@ -59,9 +66,9 @@ O tabuleiro diminui sozinho para caber em terminais pequenos.
 |---|---|---|---|---|
 | 🐛 Minhoca | 0 | 160 ms | 10 | — |
 | 🐛 Lagarta | 5 | 140 ms | 10 | Comida dourada aparece (+50) |
-| 🦎 Lagarto | 12 | 120 ms | 15 | **Escudo de Parede** — sobrevive a uma batida na parede por vida, e volta |
-| 🐍 Serpente | 22 | 100 ms | 20 | **Dash (Espaço)** — velocidade dobrada por um tempo curto, com recarga |
-| 🐉 Dragão | 35 | 85 ms | 30 | **Sopro de Fogo (F)** — queima o obstáculo à frente (+5 pts). Mantém Escudo + Dash |
+| 🦎 Lagarto | 10 | 120 ms | 15 | **Escudo de Parede** — sobrevive a uma batida na parede por vida, e volta |
+| 🐍 Serpente | 15 | 100 ms | 20 | **Dash (Espaço)** — velocidade dobrada por um tempo curto, com recarga |
+| 🐉 Dragão | 20 | 85 ms | 30 | **Sopro de Fogo (F)** — queima o obstáculo à frente (+5 pts). Mantém Escudo + Dash |
 
 A velocidade também aumenta um pouco a cada nível (nunca mais rápido que 55 ms por passo).
 
@@ -75,8 +82,8 @@ snake-evolution/
 ├── snake_terminal.py       # Versão de terminal (curses)
 ├── main.py                 # Ponto de entrada: --terminal p/ terminal, --test p/ testes
 ├── tests/
-│   ├── test_snake_logic.py # 31 testes de unidade (unittest, só biblioteca padrão)
-│   └── playtest_html.js    # Playtest da versão HTML em Node (42 verificações)
+│   ├── test_snake_logic.py # 32 testes de unidade (unittest, só biblioteca padrão)
+│   └── playtest_html.js    # Playtest da versão HTML em Node (43 verificações)
 ├── README.md               # Versão em inglês
 ├── README-pt.md            # Este arquivo (português)
 └── LICENSE                 # MIT
