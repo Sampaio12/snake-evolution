@@ -76,10 +76,12 @@ function check(cond, msg) { checks++; assert(cond, msg); }
   check(ev.ate && g.snake.length === 4 && g.score === 10, "eating grows + scores");
 }
 
-// 2. Evolution thresholds (same numbers as Python).
+// 2. Evolution thresholds (same numbers as Python): a new animal every 5 foods.
 {
   const g = new SnakeGame(20, 20, 2);
-  const cases = [[4, "Worm"], [5, "Caterpillar"], [12, "Lizard"], [22, "Serpent"], [35, "Dragon"]];
+  check(JSON.stringify(STAGES.map((s) => s.minFoods)) === JSON.stringify([0, 5, 10, 15, 20]),
+        "stage thresholds are 0/5/10/15/20");
+  const cases = [[4, "Worm"], [5, "Caterpillar"], [10, "Lizard"], [15, "Serpent"], [20, "Dragon"]];
   let fed = 0;
   for (const [target, name] of cases) { feed(g, target - fed); fed = target; check(g.stage.name === name, `after ${target} foods -> ${name}, got ${g.stage.name}`); }
   check(g.speedMs < 160, "dragon is faster than worm");
@@ -115,7 +117,7 @@ function check(cond, msg) { checks++; assert(cond, msg); }
 // 5. Lizard shield bounces off the wall.
 {
   const g = new SnakeGame(20, 20, 5);
-  feed(g, 12);
+  feed(g, 10);
   check(g.shieldAvailable, "lizard has shield");
   g.snake = [[19, 5], [18, 5], [17, 5]];
   g.direction = [1, 0]; g._pending = [1, 0];
@@ -128,12 +130,12 @@ function check(cond, msg) { checks++; assert(cond, msg); }
 {
   const g = new SnakeGame(20, 20, 6);
   check(!g.dash(), "worm cannot dash");
-  feed(g, 22);
+  feed(g, 15);
   check(g.dash() && g.isDashing(), "serpent dashes");
   check(!g.dash(), "dash cooldown blocks immediate re-dash");
   check(!g.fire(), "serpent cannot fire");
-  feed(g, 13);
-  check(g.stage.name === "Dragon", "dragon at 35 foods");
+  feed(g, 5);
+  check(g.stage.name === "Dragon", "dragon at 20 foods");
   const [hx, hy] = g.head, [dx, dy] = g.direction;
   check(!g.fire(), "fire with nothing ahead does nothing");
   g.obstacles.add((hx + dx) + "," + (hy + dy));

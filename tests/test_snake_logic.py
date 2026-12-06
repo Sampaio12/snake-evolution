@@ -119,11 +119,17 @@ class TestBasics(unittest.TestCase):
 
 
 class TestEvolution(unittest.TestCase):
+    def test_evolution_every_5_foods(self):
+        """The cadence is exactly one new animal every 5 foods."""
+        self.assertEqual([s.min_foods for s in STAGES], [0, 5, 10, 15, 20])
+        self.assertEqual([s.name for s in STAGES],
+                         ["Worm", "Caterpillar", "Lizard", "Serpent", "Dragon"])
+
     def test_stage_thresholds(self):
         g = Game(seed=2)
         cases = [(0, "Worm"), (4, "Worm"), (5, "Caterpillar"),
-                 (11, "Caterpillar"), (12, "Lizard"), (21, "Lizard"),
-                 (22, "Serpent"), (34, "Serpent"), (35, "Dragon")]
+                 (9, "Caterpillar"), (10, "Lizard"), (14, "Lizard"),
+                 (15, "Serpent"), (19, "Serpent"), (20, "Dragon")]
         fed = 0
         for target, name in cases:
             _feed(g, target - fed)
@@ -143,13 +149,13 @@ class TestEvolution(unittest.TestCase):
         self.assertEqual(speeds, sorted(speeds, reverse=True))
         g = Game(seed=2)
         worm_speed = g.speed_ms
-        _feed(g, 35)
+        _feed(g, 20)
         self.assertEqual(g.stage.name, "Dragon")
         self.assertLess(g.speed_ms, worm_speed)
 
     def test_points_per_food_grow(self):
         g = Game(seed=2)
-        _feed(g, 12)  # lizard: 15 pts/food
+        _feed(g, 10)  # lizard: 15 pts/food
         before = g.score
         _place_food_ahead(g)
         g.step()
@@ -221,7 +227,7 @@ class TestAbilities(unittest.TestCase):
 
     def test_lizard_shield_bounces_off_wall(self):
         g = Game(seed=5)
-        _feed(g, 12)  # lizard
+        _feed(g, 10)  # lizard
         self.assertTrue(g.shield_available)
         g.snake = deque([(g.cols - 1, 5), (g.cols - 2, 5), (g.cols - 3, 5)])
         g.direction = (1, 0)
@@ -241,7 +247,7 @@ class TestAbilities(unittest.TestCase):
 
     def test_shield_recharges_after_death(self):
         g = Game(seed=5)
-        _feed(g, 12)
+        _feed(g, 10)
         g.shield_available = False
         hx, hy = g.head
         dx, dy = g.direction
@@ -253,7 +259,7 @@ class TestAbilities(unittest.TestCase):
     def test_dash_only_from_serpent(self):
         g = Game(seed=6)
         self.assertFalse(g.dash())
-        _feed(g, 22)
+        _feed(g, 15)
         self.assertTrue(g.dash())
         self.assertTrue(g.is_dashing())
         self.assertLess(g.speed_ms, 100)
@@ -262,7 +268,7 @@ class TestAbilities(unittest.TestCase):
 
     def test_dash_expires(self):
         g = Game(seed=6)
-        _feed(g, 22)
+        _feed(g, 15)
         g.dash()
         for _ in range(15):
             g.step()
@@ -270,9 +276,9 @@ class TestAbilities(unittest.TestCase):
 
     def test_fire_only_as_dragon_and_only_on_obstacle(self):
         g = Game(seed=7)
-        _feed(g, 22)  # serpent: no fire yet
+        _feed(g, 15)  # serpent: no fire yet
         self.assertFalse(g.fire())
-        _feed(g, 13)  # dragon
+        _feed(g, 5)  # dragon
         self.assertEqual(g.stage.name, "Dragon")
         hx, hy = g.head
         self.assertFalse(g.fire())  # nothing ahead
