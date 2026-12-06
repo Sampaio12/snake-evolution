@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Snake Evolution — by Marcelo Sampaio</title>
+<style>
+  :root { --bg:#0d1b0f; --panel:#16281a; --text:#c8e6c9; --muted:#90a4ae;
+          --accent:#8bc34a; --gold:#ffb300; --danger:#ff5252; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--text); font-family:"Segoe UI",system-ui,sans-serif;
+         min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:16px; }
+  h1 { font-size:1.8rem; margin-bottom:2px; }
+  h1 span { color:var(--accent); }
+  .sub { color:var(--muted); margin-bottom:12px; text-align:center; }
+  #hud { display:flex; gap:18px; flex-wrap:wrap; justify-content:center; font-weight:700;
+         background:var(--panel); border-radius:10px; padding:8px 16px; margin-bottom:10px; }
+  #hud .best { color:var(--gold); }
+  #wrap { position:relative; }
+  canvas { background:#0a140b; border:3px solid #2e4a33; border-radius:12px;
+           display:block; max-width:94vw; height:auto; touch-action:none; }
+  #overlay { position:absolute; inset:0; display:flex; flex-direction:column; gap:12px;
+             align-items:center; justify-content:center; text-align:center;
+             background:rgba(0,0,0,.72); border-radius:12px; padding:20px; }
+  #overlay.hidden { display:none; }
+  #overlay h2 { font-size:2rem; }
+  #overlay p { color:var(--muted); max-width:420px; }
+  button { background:var(--accent); color:#10210f; border:none; border-radius:8px;
+           padding:10px 22px; font-size:1rem; font-weight:700; cursor:pointer; }
+  button:hover { filter:brightness(1.15); }
+  button.secondary { background:#37474f; color:#eceff1; }
+  #controls { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin:10px 0; }
+  #controls button { padding:8px 14px; font-size:.9rem; }
+  #dpad { display:none; grid-template-columns:repeat(3,56px); grid-template-rows:repeat(2,48px);
+          gap:6px; margin:6px auto; justify-content:center; }
+  #dpad button { padding:0; font-size:1.3rem; }
+  @media (pointer:coarse) { #dpad { display:grid; } }
+  #stages { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin:8px 0 14px; }
+  .stage { background:var(--panel); border:2px solid transparent; border-radius:10px;
+           padding:8px 10px; width:150px; text-align:center; opacity:.55; }
+  .stage.current { opacity:1; border-color:var(--gold); box-shadow:0 0 12px rgba(255,179,0,.35); }
+  .stage .emoji { font-size:1.6rem; }
+  .stage .name { font-weight:700; }
+  .stage .req { font-size:.8rem; color:var(--muted); }
+  .stage .ability { font-size:.8rem; color:var(--gold); }
+  details { max-width:640px; width:100%; background:var(--panel); border-radius:10px; padding:12px 16px; }
+  details summary { cursor:pointer; font-weight:700; }
+  details ul { margin:8px 0 0 20px; line-height:1.6; color:var(--muted); }
+  details table { border-collapse:collapse; margin-top:8px; width:100%; font-size:.9rem; }
+  details th, details td { border:1px solid #2e4a33; padding:5px 8px; text-align:left; }
+  footer { color:var(--muted); font-size:.85rem; margin-top:14px; text-align:center; }
+  footer a { color:var(--accent); }
+</style>
+</head>
+<body>
+<h1>🐍 Snake <span>Evolution</span></h1>
+<p class="sub">Eat, evolve, survive — worm → caterpillar → lizard → serpent → dragon 🐉</p>
+
+<div id="hud">
+  <span>Score: <b id="score">0</b></span>
+  <span>Lives: <b id="lives">❤️❤️❤️</b></span>
+  <span>Level: <b id="level">1</b></span>
+  <span>Stage: <b id="stage">🐛 Worm</b></span>
+  <span class="best">Best: <b id="best">0</b></span>
+</div>
+
+<div id="wrap">
+  <canvas id="game" width="600" height="600"></canvas>
+  <div id="overlay">
+    <h2 id="overlay-title">🐍 Snake Evolution</h2>
+    <p id="overlay-text">Eat the red food to grow and evolve. Avoid walls, your own body
+       and the grey obstacles. You have 3 lives — good luck, future dragon!</p>
+    <button id="start-btn">▶ Start game</button>
+    <p style="font-size:.85rem">Arrows / WASD move &nbsp;·&nbsp; P pause &nbsp;·&nbsp; R restart<br>
+       Space dash (Serpent+) &nbsp;·&nbsp; F fire breath (Dragon)</p>
+  </div>
+</div>
+
+<div id="controls">
+  <button id="pause-btn">⏸ Pause (P)</button>
+  <button id="restart-btn" class="secondary">↻ Restart (R)</button>
+  <button id="dash-btn">⚡ Dash (Space)</button>
+  <button id="fire-btn">🔥 Fire (F)</button>
+</div>
+
+<div id="dpad">
+  <span></span><button data-dir="0,-1">▲</button><span></span>
+  <button data-dir="-1,0">◀</button><button data-dir="0,1">▼</button><button data-dir="1,0">▶</button>
+</div>
+
+<div id="stages"></div>
+
+<details>
+  <summary>How to play &amp; evolution stages</summary>
+  <ul>
+    <li><b>Goal:</b> eat food, score points and evolve through all 5 creatures. There is no final win — after the dragon, keep climbing levels.</li>
+    <li><b>Food:</b> red = normal points. Golden food (from Caterpillar on) is worth 50 but disappears fast.</li>
+    <li><b>Levels:</b> every 10 foods you level up and 3 new obstacles appear.</li>
+    <li><b>Lives:</b> hitting a wall, an obstacle or yourself costs 1 life. At 0 lives the game is over.</li>
+    <li><b>Abilities:</b> Lizard survives one wall hit per life (Wall Shield). Serpent dashes with Space. Dragon burns the obstacle ahead with F.</li>
+  </ul>
+  <table>
+    <tr><th>Stage</th><th>Foods</th><th>Speed</th><th>Points/food</th><th>Ability</th></tr>
+    <tr><td>🐛 Worm</td><td>0</td><td>160 ms</td><td>10</td><td>—</td></tr>
+    <tr><td>🐛 Caterpillar</td><td>5</td><td>140 ms</td><td>10</td><td>Golden food (+50)</td></tr>
+    <tr><td>🦎 Lizard</td><td>12</td><td>120 ms</td><td>15</td><td>Wall Shield</td></tr>
+    <tr><td>🐍 Serpent</td><td>22</td><td>100 ms</td><td>20</td><td>Dash (Space)</td></tr>
+    <tr><td>🐉 Dragon</td><td>35</td><td>85 ms</td><td>30</td><td>Fire Breath (F)</td></tr>
+  </table>
+</details>
+
+<footer>Created by <b>Marcelo Sampaio</b> · MIT License ·
+  Python version included in this repo (<code>snake_game.py</code> / <code>snake_terminal.py</code>)</footer>
+
+<script>
+"use strict";
+/* =========================================================================
+   Pure game logic — mirrors snake_logic.py exactly (same rules, same
+   numbers), so the Python tests and this version behave identically.
+   ========================================================================= */
+
+const STAGES = [
+  { key:"worm",       name:"Worm",       emoji:"🐛", minFoods:0,  speedMs:160, points:10, color:"#8bc34a", headColor:"#558b2f", ability:"None" },
+  { key:"caterpillar",name:"Caterpillar",emoji:"🐛", minFoods:5,  speedMs:140, points:10, color:"#4caf50", headColor:"#1b5e20", ability:"Golden Food" },
+  { key:"lizard",     name:"Lizard",     emoji:"🦎", minFoods:12, speedMs:120, points:15, color:"#26a69a", headColor:"#004d40", ability:"Wall Shield" },
+  { key:"serpent",    name:"Serpent",    emoji:"🐍", minFoods:22, speedMs:100, points:20, color:"#ab47bc", headColor:"#4a148c", ability:"Dash (Space)" },
+  { key:"dragon",     name:"Dragon",     emoji:"🐉", minFoods:35, speedMs:85,  points:30, color:"#ef6c00", headColor:"#bf360c", ability:"Fire Breath (F)" },
+];
+const DASH_DURATION = 12, DASH_COOLDOWN = 40, FIRE_COOLDOWN = 30;
+const FIRE_BONUS = 5, BONUS_POINTS = 50, BONUS_LIFETIME = 60;
+const BONUS_CHANCE = 0.25, FOODS_PER_LEVEL = 10, OBSTACLES_PER_LEVEL = 3;
+const MAX_OBSTACLES = 24, START_LIVES = 3;
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+class SnakeGame {
+  constructor(cols = 20, rows = 20, seed = null) {
+    this.cols = cols; this.rows = rows;
+    this.rng = seed === null ? Math.random : mulberry32(seed);
+    this.reset();
+  }
+  get stage() { return STAGES[this.stageIndex]; }
+  get head() { return this.snake[0]; }
+  get speedMs() {
+    const base = Math.max(55, this.stage.speedMs - (this.level - 1) * 4);
+    return this.isDashing() ? Math.floor(base / 2) : base;
+  }
+  isDashing() { return this.steps < this._dashUntil; }
+  dashReady() { return this.stageIndex >= 3 && this.steps >= this._dashReady; }
+  fireReady() { return this.stageIndex >= 4 && this.steps >= this._fireReady; }
+
+  reset() {
+    const cx = Math.floor(this.cols / 2), cy = Math.floor(this.rows / 2);
+    this.snake = [[cx, cy], [cx - 1, cy], [cx - 2, cy]];
+    this.direction = [1, 0]; this._pending = [1, 0];
+    this.obstacles = new Set();
+    this.foodsEaten = 0; this.score = 0; this.level = 1; this.steps = 0;
+    this.status = "playing"; this.stageIndex = 0;
+    this.shieldAvailable = false;
+    this._dashUntil = 0; this._dashReady = 0; this._fireReady = 0;
+    this.deaths = 0; this.lives = START_LIVES;
+    this.bonusFood = null; this._bonusExpires = 0;
+    this.food = null;
+    this.spawnFood();
+  }
+
+  _key(x, y) { return x + "," + y; }
+  _emptyCells() {
+    const occupied = new Set(this.snake.map(([x, y]) => this._key(x, y)));
+    for (const k of this.obstacles) occupied.add(k);
+    if (this.food) occupied.add(this._key(...this.food));
+    if (this.bonusFood) occupied.add(this._key(...this.bonusFood));
+    const cells = [];
+    for (let y = 0; y < this.rows; y++)
+      for (let x = 0; x < this.cols; x++)
+        if (!occupied.has(this._key(x, y))) cells.push([x, y]);
+    return cells;
+  }
+  _randomEmptyCell() {
+    const cells = this._emptyCells();
+    return cells.length ? cells[Math.floor(this.rng() * cells.length)] : null;
+  }
+  spawnFood() {
+    const cell = this._randomEmptyCell();
+    if (!cell) return false;
+    this.food = cell; return true;
+  }
+  spawnBonus() {
+    const cell = this._randomEmptyCell();
+    if (!cell) return false;
+    this.bonusFood = cell; this._bonusExpires = this.steps + BONUS_LIFETIME;
+    return true;
+  }
+  spawnObstacles(count) {
+    let added = 0;
+    const cx = Math.floor(this.cols / 2), cy = Math.floor(this.rows / 2);
+    const safe = new Set();
+    for (let x = cx - 2; x <= cx + 2; x++)
+      for (let y = cy - 2; y <= cy + 2; y++) safe.add(this._key(x, y));
+    for (let i = 0; i < count; i++) {
+      if (this.obstacles.size >= MAX_OBSTACLES) break;
+      const cells = this._emptyCells().filter(([x, y]) => !safe.has(this._key(x, y)));
+      if (!cells.length) break;
+      const [x, y] = cells[Math.floor(this.rng() * cells.length)];
+      this.obstacles.add(this._key(x, y)); added++;
+    }
+    return added;
+  }
+
+  setDirection(dx, dy) {
+    if (dx === 0 && dy === 0) return false;
+    if (dx === -this.direction[0] && dy === -this.direction[1]) return false;
+    if (dx === this.direction[0] && dy === this.direction[1]) return false;
+    this._pending = [dx, dy]; return true;
+  }
+  togglePause() {
+    if (this.status === "playing") this.status = "paused";
+    else if (this.status === "paused") this.status = "playing";
+    return this.status;
+  }
+  dash() {
+    if (!this.dashReady() || this.status !== "playing") return false;
+    this._dashUntil = this.steps + DASH_DURATION;
+    this._dashReady = this.steps + DASH_COOLDOWN;
+    return true;
+  }
+  fire() {
+    if (!this.fireReady() || this.status !== "playing") return false;
+    const [hx, hy] = this.head, [dx, dy] = this.direction;
+    const target = this._key(hx + dx, hy + dy);
+    if (!this.obstacles.has(target)) return false;
+    this.obstacles.delete(target);
+    this.score += FIRE_BONUS;
+    this._fireReady = this.steps + FIRE_COOLDOWN;
+    return true;
+  }
+
+  step() {
+    const events = {};
+    if (this.status !== "playing") return events;
+    this.steps++;
+    this.direction = this._pending;
+    if (this.bonusFood && this.steps > this._bonusExpires) {
+      this.bonusFood = null; events.bonusExpired = true;
+    }
+    const [hx, hy] = this.head, [dx, dy] = this.direction;
+    const nx = hx + dx, ny = hy + dy;
+    if (nx < 0 || nx >= this.cols || ny < 0 || ny >= this.rows) {
+      if (this.stageIndex >= 2 && this.shieldAvailable) {
+        this.shieldAvailable = false;
+        this.direction = [-dx, -dy]; this._pending = [-dx, -dy];
+        events.shieldUsed = true;
+        return events;
+      }
+      this._die(events, "wall");
+      return events;
+    }
+    const newHead = [nx, ny];
+    const ateFood = this.food && newHead[0] === this.food[0] && newHead[1] === this.food[1];
+    const ateBonus = this.bonusFood && newHead[0] === this.bonusFood[0] && newHead[1] === this.bonusFood[1];
+    const body = new Set(this.snake.map(([x, y]) => this._key(x, y)));
+    if (!ateFood && !ateBonus) body.delete(this._key(...this.snake[this.snake.length - 1]));
+    if (body.has(this._key(nx, ny))) { this._die(events, "self"); return events; }
+    if (this.obstacles.has(this._key(nx, ny))) { this._die(events, "obstacle"); return events; }
+    this.snake.unshift(newHead);
+    if (ateFood || ateBonus) this._eat(events, ateBonus);
+    else this.snake.pop();
+    return events;
+  }
+
+  _eat(events, bonus) {
+    this.foodsEaten++;
+    if (bonus) {
+      this.score += BONUS_POINTS; this.bonusFood = null;
+      events.ateBonus = true; events.ate = true;
+    } else {
+      this.score += this.stage.points; events.ate = true;
+      if (this.stageIndex >= 1 && !this.bonusFood && this.rng() < BONUS_CHANCE) {
+        this.spawnBonus(); events.bonusSpawned = true;
+      }
+    }
+    if (!this.spawnFood()) { this.status = "game_over"; events.boardFull = true; return; }
+    this._checkEvolution(events);
+    this._checkLevel(events);
+  }
+  _checkEvolution(events) {
+    let next = this.stageIndex;
+    STAGES.forEach((s, i) => { if (this.foodsEaten >= s.minFoods) next = i; });
+    if (next !== this.stageIndex) {
+      this.stageIndex = next; events.evolved = this.stage.name;
+      if (this.stageIndex >= 2) this.shieldAvailable = true;
+    }
+  }
+  _checkLevel(events) {
+    const next = 1 + Math.floor(this.foodsEaten / FOODS_PER_LEVEL);
+    if (next !== this.level) {
+      this.level = next;
+      this.spawnObstacles(OBSTACLES_PER_LEVEL);
+      if (this.stageIndex >= 2) this.shieldAvailable = true;
+      events.levelUp = next;
+    }
+  }
+  _die(events, reason) {
+    this.lives--; this.deaths++;
+    events.died = reason; events.lives = this.lives;
+    if (this.lives <= 0) { this.status = "game_over"; return; }
+    const cx = Math.floor(this.cols / 2), cy = Math.floor(this.rows / 2);
+    this.snake = [[cx, cy], [cx - 1, cy], [cx - 2, cy]];
+    this.direction = [1, 0]; this._pending = [1, 0];
+    this._dashUntil = 0;
+    if (this.stageIndex >= 2) this.shieldAvailable = true;
+    for (const [x, y] of this.snake) this.obstacles.delete(this._key(x, y));
+  }
+}
+
+/* Expose the pure logic for the Node playtest (tests/playtest_html.js). */
+if (typeof window !== "undefined") { window.SnakeGame = SnakeGame; window.STAGES = STAGES; }
+
+/* =========================================================================
+   UI layer — only runs when the page really has a canvas (skipped in Node).
+   ========================================================================= */
+(function initUI() {
+  if (typeof document === "undefined") return;
+  const canvas = document.getElementById("game");
+  if (!canvas || typeof canvas.getContext !== "function") return;
+  const ctx = canvas.getContext("2d");
+  const CELL = 30, COLS = 20, ROWS = 20;
+  const game = new SnakeGame(COLS, ROWS);
+  const $ = (id) => document.getElementById(id);
+  let started = false, flash = "", flashUntil = 0;
+
+  // Stage cards.
+  const stagesEl = $("stages");
+  STAGES.forEach((s) => {
+    const div = document.createElement("div");
+    div.className = "stage"; div.id = "stage-" + s.key;
+    div.innerHTML = `<div class="emoji">${s.emoji}</div><div class="name">${s.name}</div>` +
+      `<div class="req">${s.minFoods === 0 ? "Start" : s.minFoods + " foods"}</div>` +
+      `<div class="ability">${s.ability}</div>`;
+    stagesEl.appendChild(div);
+  });
+
+  function bestScore() {
+    try { return parseInt(localStorage.getItem("snake-evolution-best") || "0", 10) || 0; }
+    catch (e) { return 0; }
+  }
+  function saveBest(score) {
+    try { if (score > bestScore()) localStorage.setItem("snake-evolution-best", String(score)); }
+    catch (e) { /* private mode: ignore */ }
+  }
+
+  function draw() {
+    ctx.fillStyle = "#0a140b"; ctx.fillRect(0, 0, 600, 600);
+    ctx.strokeStyle = "#1b2a1e"; ctx.lineWidth = 1;
+    for (let x = 0; x <= 600; x += CELL) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 600); ctx.stroke(); }
+    for (let y = 0; y <= 600; y += CELL) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(600, y); ctx.stroke(); }
+    // Obstacles.
+    for (const key of game.obstacles) {
+      const [ox, oy] = key.split(",").map(Number);
+      ctx.fillStyle = "#37474f"; ctx.fillRect(ox * CELL + 2, oy * CELL + 2, CELL - 4, CELL - 4);
+      ctx.strokeStyle = "#607d8b"; ctx.strokeRect(ox * CELL + 2, oy * CELL + 2, CELL - 4, CELL - 4);
+    }
+    // Food.
+    if (game.food) {
+      ctx.font = "20px serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("🍎", game.food[0] * CELL + 15, game.food[1] * CELL + 16);
+    }
+    // Bonus food (pulsing).
+    if (game.bonusFood) {
+      const r = game.steps % 2 === 0 ? 9 : 12;
+      ctx.fillStyle = "#ffb300";
+      ctx.beginPath(); ctx.arc(game.bonusFood[0] * CELL + 15, game.bonusFood[1] * CELL + 15, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fff176"; ctx.font = "bold 12px sans-serif";
+      ctx.fillText("★", game.bonusFood[0] * CELL + 15, game.bonusFood[1] * CELL + 16);
+    }
+    // Snake (tail first so the head is on top).
+    const stage = game.stage;
+    for (let i = game.snake.length - 1; i >= 0; i--) {
+      const [sx, sy] = game.snake[i], isHead = i === 0;
+      ctx.fillStyle = isHead ? stage.headColor : stage.color;
+      ctx.beginPath();
+      ctx.roundRect(sx * CELL + 2, sy * CELL + 2, CELL - 4, CELL - 4, 7);
+      ctx.fill();
+      if (isHead) {
+        const [dx, dy] = game.direction, px = -dy, py = dx;
+        ctx.fillStyle = "#fff";
+        for (const s of [-1, 1]) {
+          ctx.beginPath();
+          ctx.arc(sx * CELL + 15 + dx * 6 + px * 6 * s, sy * CELL + 15 + dy * 6 + py * 6 * s, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (game.stageIndex === 4) {
+          ctx.font = "14px serif";
+          ctx.fillText("🔥", sx * CELL + 15 + dx * 15, sy * CELL + 16 + dy * 15);
+        }
+      }
+    }
+  }
+
+  function renderHUD() {
+    $("score").textContent = game.score;
+    $("lives").textContent = "❤️".repeat(Math.max(0, game.lives)) + "🤍".repeat(Math.max(0, 3 - game.lives));
+    $("level").textContent = game.level;
+    $("stage").textContent = game.stage.emoji + " " + game.stage.name;
+    $("best").textContent = Math.max(bestScore(), game.score);
+    document.querySelectorAll(".stage").forEach((el) => el.classList.remove("current"));
+    const cur = $("stage-" + game.stage.key);
+    if (cur) cur.classList.add("current");
+    const overlay = $("overlay");
+    if (game.status === "game_over") {
+      saveBest(game.score);
+      $("overlay-title").textContent = "💀 Game Over";
+      $("overlay-text").textContent = `Score ${game.score} — you reached ${game.stage.name} (level ${game.level}). Best: ${Math.max(bestScore(), game.score)}.`;
+      $("start-btn").textContent = "↻ Play again";
+      overlay.classList.remove("hidden");
+    } else if (game.status === "paused") {
+      $("overlay-title").textContent = "⏸ Paused";
+      $("overlay-text").textContent = "Take a breath. Press P or Start to resume.";
+      $("start-btn").textContent = "▶ Resume";
+      overlay.classList.remove("hidden");
+    } else if (started) {
+      overlay.classList.add("hidden");
+    }
+    if (flash && Date.now() < flashUntil) {
+      $("overlay-text").textContent = flash;
+    }
+  }
+
+  function showFlash(text, ms = 2500) { flash = text; flashUntil = Date.now() + ms; }
+
+  let timer = null;
+  function tick() {
+    const events = game.step();
+    if (events.evolved) showFlash(`🎉 EVOLVED! You are now a ${events.evolved} — ${game.stage.ability}!`);
+    else if (events.levelUp) showFlash(`⬆ Level ${events.levelUp}! More obstacles ahead...`);
+    else if (events.died) showFlash(`💥 Ouch! Hit ${events.died}. ${game.lives} ${game.lives === 1 ? "life" : "lives"} left.`);
+    else if (events.ateBonus) showFlash("⭐ Golden food! +50 points!");
+    else if (events.shieldUsed) showFlash("🛡️ Wall Shield saved you!");
+    draw(); renderHUD();
+    timer = setTimeout(tick, game.status === "playing" ? game.speedMs : 120);
+  }
+
+  function startGame() {
+    if (game.status === "game_over") game.reset();
+    if (game.status === "paused") game.togglePause();
+    started = true;
+    $("overlay").classList.add("hidden");
+    if (!timer) tick();
+  }
+
+  $("start-btn").addEventListener("click", startGame);
+  $("pause-btn").addEventListener("click", () => { if (started && game.status !== "game_over") game.togglePause(); });
+  $("restart-btn").addEventListener("click", () => { game.reset(); started = true; $("overlay").classList.add("hidden"); });
+  $("dash-btn").addEventListener("click", () => game.dash());
+  $("fire-btn").addEventListener("click", () => game.fire());
+  document.querySelectorAll("#dpad button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const [dx, dy] = btn.dataset.dir.split(",").map(Number);
+      game.setDirection(dx, dy);
+    });
+  });
+
+  const keymap = {
+    ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
+    w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0],
+    W: [0, -1], S: [0, 1], A: [-1, 0], D: [1, 0],
+  };
+  document.addEventListener("keydown", (e) => {
+    if (keymap[e.key]) { game.setDirection(...keymap[e.key]); e.preventDefault(); }
+    else if (e.key === "p" || e.key === "P") { if (started && game.status !== "game_over") game.togglePause(); }
+    else if (e.key === "r" || e.key === "R") { game.reset(); started = true; $("overlay").classList.add("hidden"); }
+    else if (e.key === " ") { game.dash(); e.preventDefault(); }
+    else if (e.key === "f" || e.key === "F") { game.fire(); }
+    else if (e.key === "Enter" && !started) { startGame(); }
+  });
+
+  draw(); renderHUD();
+})();
+</script>
+</body>
+</html>
